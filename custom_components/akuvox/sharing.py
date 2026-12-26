@@ -917,7 +917,9 @@ class RemoteCredentialSynchronizer:
     def async_start(self) -> None:
         if self._task is None or self._task.done():
             self._stop.clear()
-            self._task = self.hass.async_create_task(self._run())
+            self._task = self.hass.async_create_background_task(
+                self._run(), "akuvox shared credential sync"
+            )
 
     async def async_stop(self) -> None:
         self._stop.set()
