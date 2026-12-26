@@ -353,7 +353,10 @@ class AkuvoxApiClient:
             return
         self._polling_task_stop_event.clear()
         LOGGER.debug("Starting personal door-log poller")
-        self._polling_task = self.hass.async_create_task(self._poll_personal_door_log())
+        # Background tasks are cancelled when Home Assistant stops and never delay startup.
+        self._polling_task = self.hass.async_create_background_task(
+            self._poll_personal_door_log(), "akuvox door log polling"
+        )
 
     async def async_stop_polling(self):
         """Stop polling the personal door log API."""

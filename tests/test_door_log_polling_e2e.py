@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import asyncio
+import tempfile
 import unittest
 from unittest.mock import AsyncMock, patch
+
+from homeassistant.core import HomeAssistant
 
 from custom_components.akuvox.api import AkuvoxApiClient, AkuvoxApiClientRateLimitError
 from custom_components.akuvox.const import DOOR_LOG_FALLBACK_POLL_INTERVAL
@@ -163,3 +166,21 @@ class TestDoorLogPollingE2E(unittest.IsolatedAsyncioTestCase):
             await at_started.call_args.args[1](client.hass)
 
         client.async_start_polling.assert_awaited_once()
+
+    async def test_activity_poller_stopped_with_home_assistant(self) -> None:
+        """The poller was a background task, so stopping Home Assistant cancelled it."""
+        with tempfile.TemporaryDirectory() as config_dir:
+            hass = HomeAssistant(config_dir)
+            client = AkuvoxApiClient(_Session([]), hass, _Entry())
+            client.async_retrieve_personal_door_log = AsyncMock(return_value=True)
+
+            await client.async_start_polling()
+            polling_task = client._polling_task
+            async with asyncio.timeout(5):
+                await hass.async_block_till_done()
+            self.assertFalse(polling_task.done())
+
+            with self.assertNoLogs("homeassistant.core", level="WARNING"):
+                await hass.async_stop(force=True)
+
+            self.assertTrue(polling_task.cancelled())
